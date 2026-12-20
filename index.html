@@ -1,0 +1,219 @@
+<!DOCTYPE html>
+<html lang="uz">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Aqlli sug'orish - Qishloq xo'jaligi portali</title>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <style>
+    :root {
+      --bg: #f3f7f2;
+      --card: #ffffff;
+      --primary: #1f7a4c;
+      --primary-dark: #155736;
+      --accent: #0f82b8;
+      --warn: #d97706;
+      --danger: #dc2626;
+      --text: #1b2a22;
+      --muted: #5a6b61;
+      --border: #dce6de;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+    body { background: var(--bg); color: var(--text); line-height: 1.5; padding-bottom: 40px; }
+    header { background: linear-gradient(135deg, var(--primary-dark), var(--primary)); color: #fff; padding: 20px 16px; box-shadow: 0 2px 10px rgba(0, 0, 0, 0.08); }
+    .container { max-width: 1120px; margin: 0 auto; padding: 0 16px; }
+    header h1 { font-size: 1.45rem; margin-bottom: 4px; }
+    header p { font-size: 0.92rem; opacity: 0.92; }
+    .controls { margin-top: 18px; background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 14px; display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 12px; align-items: end; }
+    label { display: block; font-size: 0.82rem; color: var(--muted); margin-bottom: 4px; font-weight: 600; }
+    select, input, button { width: 100%; padding: 9px 11px; border-radius: 8px; border: 1px solid var(--border); font-size: 0.92rem; background: #fff; color: var(--text); }
+    button { background: var(--primary); color: #fff; border: none; font-weight: 600; cursor: pointer; transition: background 0.15s ease; }
+    button:hover { background: var(--primary-dark); }
+    .status { margin-top: 12px; font-size: 0.88rem; color: var(--muted); }
+    .banner { margin-top: 14px; padding: 14px 16px; border-radius: 12px; border-left: 5px solid var(--primary); background: #e9f6ee; font-size: 0.95rem; }
+    .banner.warn { background: #fef6e7; border-left-color: var(--warn); }
+    .banner.danger { background: #fdecec; border-left-color: var(--danger); }
+    .kpi-grid { margin-top: 16px; display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 12px; }
+    .card { background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 15px; }
+    .kpi-title { font-size: 0.82rem; color: var(--muted); }
+    .kpi-value { font-size: 1.55rem; font-weight: 700; margin: 4px 0 2px; color: var(--text); }
+    .kpi-sub { font-size: 0.8rem; color: var(--muted); }
+    .two-col { margin-top: 16px; display: grid; grid-template-columns: 1.15fr 1fr; gap: 16px; }
+    @media (max-width: 860px) { .two-col { grid-template-columns: 1fr; } }
+    h2 { font-size: 1.05rem; margin-bottom: 10px; }
+    #map { width: 100%; height: 310px; border-radius: 10px; border: 1px solid var(--border); }
+    .table-wrap { overflow-x: auto; }
+    table { width: 100%; border-collapse: collapse; font-size: 0.88rem; }
+    th, td { padding: 8px 9px; border-bottom: 1px solid var(--border); text-align: left; white-space: nowrap; }
+    th { background: #f5f9f5; color: var(--muted); font-weight: 600; }
+    .bars { display: grid; grid-template-columns: repeat(7, 1fr); gap: 8px; align-items: end; height: 150px; padding-top: 16px; }
+    .bar-col { display: flex; flex-direction: column; align-items: center; height: 100%; justify-content: flex-end; gap: 4px; font-size: 0.76rem; color: var(--muted); }
+    .bar-fill { width: 100%; max-width: 38px; background: var(--accent); border-radius: 6px 6px 2px 2px; min-height: 4px; }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="container">
+      <h1>Aqlli sug'orish - qishloq xo'jaligi portali</h1>
+      <p>Open-Meteo (prognoz, ET0, arxiv) va OpenStreetMap asosida</p>
+    </div>
+  </header>
+  <main class="container">
+    <section class="controls">
+      <div>
+        <label for="regionSelect">Hudud (yoki xaritadan bosing)</label>
+        <select id="regionSelect">
+          <option value="40.3864,71.7864,Farg'ona">Farg'ona</option>
+          <option value="40.7821,72.3442,Andijon">Andijon</option>
+          <option value="40.9983,71.6726,Namangan">Namangan</option>
+          <option value="41.2995,69.2401,Toshkent">Toshkent</option>
+          <option value="39.6542,66.9597,Samarqand">Samarqand</option>
+          <option value="39.7747,64.4286,Buxoro">Buxoro</option>
+          <option value="38.8606,65.7891,Qarshi">Qarshi</option>
+          <option value="37.2242,67.2783,Termiz">Termiz</option>
+          <option value="41.5500,60.6333,Urganch">Urganch</option>
+          <option value="42.4619,59.6166,Nukus">Nukus</option>
+        </select>
+      </div>
+      <div>
+        <label for="cropSelect">Ekin turi (Kc koeffitsiyenti)</label>
+        <select id="cropSelect">
+          <option value="1.15">Paxta (Kc = 1.15)</option>
+          <option value="0.95">Bug'doy (Kc = 0.95)</option>
+          <option value="1.10">Pomidor / sabzavot (Kc = 1.10)</option>
+          <option value="1.20">Makkajo'xori (Kc = 1.20)</option>
+          <option value="0.90">Mevali bog' (Kc = 0.90)</option>
+        </select>
+      </div>
+      <div>
+        <label for="areaInput">Maydon (gektar)</label>
+        <input id="areaInput" type="number" min="0.1" step="0.1" value="1" />
+      </div>
+      <div><button id="refreshBtn" type="button">Ma'lumotlarni yangilash</button></div>
+    </section>
+    <div id="status" class="status">Ma'lumotlar yuklanmoqda...</div>
+    <div id="adviceBanner" class="banner">Hisob-kitob kutilmoqda...</div>
+    <section class="kpi-grid">
+      <div class="card"><div class="kpi-title">Bugungi ET0 (etalon bug'lanish)</div><div class="kpi-value" id="kpiEt0">-</div><div class="kpi-sub">FAO-56 Penman-Monteith</div></div>
+      <div class="card"><div class="kpi-title">Ekin suv ehtiyoji (ETc)</div><div class="kpi-value" id="kpiEtc">-</div><div class="kpi-sub">ET0 x Kc formulasi</div></div>
+      <div class="card"><div class="kpi-title">Bugungi yog'ingarchilik</div><div class="kpi-value" id="kpiRain">-</div><div class="kpi-sub">Open-Meteo kunlik prognoz</div></div>
+      <div class="card"><div class="kpi-title">Tavsiya etilgan suv hajmi</div><div class="kpi-value" id="kpiWater">-</div><div class="kpi-sub" id="kpiWaterSub">1 ga maydon uchun</div></div>
+    </section>
+    <section class="two-col">
+      <div class="card"><h2>Dala joylashuvi (OpenStreetMap)</h2><div id="map"></div></div>
+      <div class="card"><h2>7 kunlik arxiv: ET0 (mm/kun)</h2><div id="archiveBars" class="bars"></div><p class="kpi-sub" id="archiveNote" style="margin-top: 8px;">Oxirgi 7 kunlik arxiv ma'lumoti</p></div>
+    </section>
+    <section class="card" style="margin-top: 16px;">
+      <h2>7 kunlik sug'orish prognozi</h2>
+      <div class="table-wrap">
+        <table><thead><tr><th>Sana</th><th>Min / Maks °C</th><th>Yog'in (mm)</th><th>ET0 (mm)</th><th>ETc (mm)</th><th>Sof me'yor (mm)</th><th>Suv hajmi (m3)</th></tr></thead><tbody id="forecastBody"></tbody></table>
+      </div>
+    </section>
+  </main>
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script>
+    const regionSelect = document.getElementById("regionSelect");
+    const cropSelect = document.getElementById("cropSelect");
+    const areaInput = document.getElementById("areaInput");
+    const refreshBtn = document.getElementById("refreshBtn");
+    const statusEl = document.getElementById("status");
+    const adviceBanner = document.getElementById("adviceBanner");
+    let currentLat = 40.3864, currentLon = 71.7864, currentLabel = "Farg'ona";
+    let lastForecast = null;
+    const map = L.map("map").setView([currentLat, currentLon], 9);
+    L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", { attribution: "&copy; OpenStreetMap" }).addTo(map);
+    const marker = L.marker([currentLat, currentLon]).addTo(map).bindPopup(currentLabel).openPopup();
+    map.on("click", (e) => {
+      currentLat = Number(e.latlng.lat.toFixed(4));
+      currentLon = Number(e.latlng.lng.toFixed(4));
+      currentLabel = `Tanlangan nuqta (${currentLat}, ${currentLon})`;
+      marker.setLatLng([currentLat, currentLon]).setPopupContent(currentLabel).openPopup();
+      loadAllData();
+    });
+    function formatDateISO(dateObj) { return dateObj.toISOString().slice(0, 10); }
+    function renderForecast() {
+      if (!lastForecast) return;
+      const kc = parseFloat(cropSelect.value);
+      const areaHa = Math.max(0.1, parseFloat(areaInput.value) || 1);
+      const d = lastForecast.daily;
+      const et0Today = d.et0_fao_evapotranspiration[0] ?? 0;
+      const rainToday = d.precipitation_sum[0] ?? 0;
+      const etcToday = et0Today * kc;
+      const netToday = Math.max(0, etcToday - rainToday * 0.8);
+      const volumeToday = netToday * 10 * areaHa;
+      document.getElementById("kpiEt0").textContent = `${et0Today.toFixed(2)} mm`;
+      document.getElementById("kpiEtc").textContent = `${etcToday.toFixed(2)} mm`;
+      document.getElementById("kpiRain").textContent = `${rainToday.toFixed(1)} mm`;
+      document.getElementById("kpiWater").textContent = `${volumeToday.toFixed(0)} m3`;
+      document.getElementById("kpiWaterSub").textContent = `${areaHa} ga maydon uchun (${netToday.toFixed(2)} mm)`;
+      adviceBanner.className = "banner";
+      if (netToday < 1) {
+        adviceBanner.textContent = `${currentLabel}: Bugun sug'orish shart emas - yog'ingarchilik va bug'lanish balansi yetarli.`;
+      } else if (netToday < 4.5) {
+        adviceBanner.classList.add("warn");
+        adviceBanner.textContent = `${currentLabel}: O'rtacha sug'orish tavsiya etiladi (${netToday.toFixed(2)} mm, jami ${volumeToday.toFixed(0)} m3).`;
+      } else {
+        adviceBanner.classList.add("danger");
+        adviceBanner.textContent = `${currentLabel}: Bug'lanish yuqori! Kechki yoki tonggi soatlarda ${netToday.toFixed(2)} mm (${volumeToday.toFixed(0)} m3) sug'orish tavsiya etiladi.`;
+      }
+      const tbody = document.getElementById("forecastBody");
+      tbody.innerHTML = "";
+      for (let i = 0; i < d.time.length; i++) {
+        const et0 = d.et0_fao_evapotranspiration[i] ?? 0;
+        const rain = d.precipitation_sum[i] ?? 0;
+        const etc = et0 * kc;
+        const net = Math.max(0, etc - rain * 0.8);
+        const vol = net * 10 * areaHa;
+        const tr = document.createElement("tr");
+        tr.innerHTML = `<td>${d.time[i]}</td><td>${d.temperature_2m_min[i].toFixed(0)}° / ${d.temperature_2m_max[i].toFixed(0)}°</td><td>${rain.toFixed(1)}</td><td>${et0.toFixed(2)}</td><td>${etc.toFixed(2)}</td><td>${net.toFixed(2)}</td><td>${vol.toFixed(0)}</td>`;
+        tbody.appendChild(tr);
+      }
+    }
+    function renderArchive(archiveData) {
+      const container = document.getElementById("archiveBars");
+      container.innerHTML = "";
+      const times = archiveData?.daily?.time || [];
+      const values = archiveData?.daily?.et0_fao_evapotranspiration || [];
+      if (!times.length) { container.textContent = "Arxiv ma'lumoti topilmadi."; return; }
+      const maxVal = Math.max(...values.map((v) => v || 0), 1);
+      let sum = 0;
+      for (let i = 0; i < times.length; i++) {
+        const val = values[i] ?? 0;
+        sum += val;
+        const pct = Math.max(4, Math.round((val / maxVal) * 100));
+        const col = document.createElement("div");
+        col.className = "bar-col";
+        col.innerHTML = `<span>${val.toFixed(1)}</span><div class="bar-fill" style="height:${pct}%"></div><span>${times[i].slice(5)}</span>`;
+        container.appendChild(col);
+      }
+      document.getElementById("archiveNote").textContent = `Oxirgi ${times.length} kunlik jami ET0: ${sum.toFixed(1)} mm (o'rtacha ${(sum / times.length).toFixed(2)} mm/kun)`;
+    }
+    async function loadAllData() {
+      statusEl.textContent = `${currentLabel} uchun Open-Meteo ma'lumotlari yuklanmoqda...`;
+      const end = new Date(); end.setDate(end.getDate() - 2);
+      const start = new Date(end); start.setDate(start.getDate() - 6);
+      const forecastUrl = `https://api.open-meteo.com/v1/forecast?latitude=${currentLat}&longitude=${currentLon}&daily=temperature_2m_max,temperature_2m_min,precipitation_sum,et0_fao_evapotranspiration&timezone=auto&forecast_days=7`;
+      const archiveUrl = `https://archive-api.open-meteo.com/v1/archive?latitude=${currentLat}&longitude=${currentLon}&start_date=${formatDateISO(start)}&end_date=${formatDateISO(end)}&daily=et0_fao_evapotranspiration&timezone=auto`;
+      try {
+        const [fRes, aRes] = await Promise.all([fetch(forecastUrl), fetch(archiveUrl)]);
+        if (!fRes.ok) throw new Error("Prognoz serveri javob bermadi");
+        lastForecast = await fRes.json();
+        renderForecast();
+        if (aRes.ok) renderArchive(await aRes.json());
+        statusEl.textContent = `Yangilandi: ${currentLabel} (${currentLat}, ${currentLon})`;
+      } catch (err) { statusEl.textContent = `Xatolik: ${err.message}. Internet aloqasini tekshiring.`; }
+    }
+    regionSelect.addEventListener("change", () => {
+      const [lat, lon, name] = regionSelect.value.split(",");
+      currentLat = parseFloat(lat); currentLon = parseFloat(lon); currentLabel = name;
+      map.setView([currentLat, currentLon], 9);
+      marker.setLatLng([currentLat, currentLon]).setPopupContent(currentLabel).openPopup();
+      loadAllData();
+    });
+    cropSelect.addEventListener("change", renderForecast);
+    areaInput.addEventListener("input", renderForecast);
+    refreshBtn.addEventListener("click", loadAllData);
+    loadAllData();
+  </script>
+</body>
+</html>
